@@ -115,7 +115,10 @@ export async function messageHandler(message: Message): Promise<void> {
 
 async function handleDirectReply(message: Message, question: string): Promise<void> {
   try {
-    await message.channel.sendTyping();
+    // Send typing indicator if channel supports it
+    if ('sendTyping' in message.channel) {
+      await message.channel.sendTyping();
+    }
     
     const response = await callChatAPI(question);
     
