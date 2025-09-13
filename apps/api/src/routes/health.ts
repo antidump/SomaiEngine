@@ -43,7 +43,7 @@ export async function healthRoutes(fastify: FastifyInstance) {
 
     // Check Somnia RPC
     try {
-      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://testnet-rpc.somnia.network';
+      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://dream-rpc.somnia.network/';
       const rpcResponse = await fetch(rpcUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

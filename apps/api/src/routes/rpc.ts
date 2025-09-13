@@ -13,7 +13,7 @@ export async function rpcRoutes(fastify: FastifyInstance) {
         });
       }
 
-      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://testnet-rpc.somnia.network';
+      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://dream-rpc.somnia.network/';
       
       const rpcRequest = {
         jsonrpc: '2.0',
@@ -59,7 +59,7 @@ export async function rpcRoutes(fastify: FastifyInstance) {
   // POST /rpc/network - Get network information
   fastify.post('/rpc/network', async (request, reply) => {
     try {
-      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://testnet-rpc.somnia.network';
+      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://dream-rpc.somnia.network/';
       
       const requests = [
         {

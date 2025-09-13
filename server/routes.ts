@@ -162,12 +162,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'Address is required' });
       }
 
-      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://testnet-rpc.somnia.network';
+      // Validate Ethereum address format
+      const addressRegex = /^0x[a-fA-F0-9]{40}$/;
+      if (!addressRegex.test(address)) {
+        return res.status(400).json({ 
+          error: 'Invalid address format. Address must be a 40-character hexadecimal string starting with 0x' 
+        });
+      }
+
+      // Normalize address to lowercase
+      const normalizedAddress = address.toLowerCase();
+
+      const rpcUrl = process.env.SOMNIA_RPC_TESTNET || 'https://dream-rpc.somnia.network';
       
       const rpcRequest = {
         jsonrpc: '2.0',
         method: 'eth_getBalance',
-        params: [address, 'latest'],
+        params: [normalizedAddress, 'latest'],
         id: 1
       };
 
@@ -176,17 +187,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       if (response.data.error) {
+        // Map common RPC errors to user-friendly messages
+        const errorCode = response.data.error.code;
+        let errorMessage = 'RPC Error';
+        
+        switch (errorCode) {
+          case -32602:
+            errorMessage = 'Invalid address format';
+            break;
+          case -32603:
+            errorMessage = 'Internal RPC error';
+            break;
+          default:
+            errorMessage = response.data.error.message || 'RPC Error';
+        }
+
         return res.status(400).json({
-          error: 'RPC Error',
+          error: errorMessage,
           details: response.data.error
         });
       }
 
       const balanceWei = response.data.result;
-      const balanceEth = parseInt(balanceWei, 16) / Math.pow(10, 18);
+      
+      // Use BigInt for safe parsing of large numbers
+      const balanceWeiBigInt = BigInt(balanceWei);
+      const balanceEth = Number(balanceWeiBigInt) / Math.pow(10, 18);
 
       res.json({
-        address,
+        address: normalizedAddress,
         balance: {
           wei: balanceWei,
           eth: balanceEth.toString()
@@ -195,6 +224,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('RPC balance error:', error);
+      
+      // Handle network errors specifically
+      if (axios.isAxiosError(error) && error.code === 'ENOTFOUND') {
+        return res.status(503).json({
+          error: 'Somnia testnet is currently unavailable',
+          details: 'Cannot connect to RPC endpoint'
+        });
+      }
+      
       res.status(500).json({
         error: 'Failed to query balance',
         details: error instanceof Error ? error.message : 'Unknown error'
