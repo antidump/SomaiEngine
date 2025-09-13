@@ -4,6 +4,10 @@ import { createEmbedding } from '../embeddings.js';
 
 export async function searchRoutes(fastify: FastifyInstance) {
   const storage = new QdrantStorage();
+  
+  // Initialize storage with fallback on plugin registration
+  await storage.initialize();
+  fastify.log.info('Storage initialized for search routes');
 
   // POST /search - Search for relevant documents
   fastify.post('/search', async (request, reply) => {

@@ -7,6 +7,33 @@ export async function ingestRoutes(fastify: FastifyInstance) {
     try {
       const { url } = request.body as { url?: string };
       
+      // Security: Basic URL validation to prevent SSRF
+      if (url) {
+        const allowedDomains = [
+          'docs.somnia.network',
+          'somnia.network',
+          'github.com/somnia-network'
+        ];
+        
+        try {
+          const urlObj = new URL(url);
+          const isAllowed = allowedDomains.some(domain => 
+            urlObj.hostname === domain || urlObj.hostname.endsWith('.' + domain)
+          );
+          
+          if (!isAllowed) {
+            return reply.status(400).send({
+              error: 'Invalid URL',
+              message: 'Only Somnia documentation URLs are allowed'
+            });
+          }
+        } catch (e) {
+          return reply.status(400).send({
+            error: 'Invalid URL format'
+          });
+        }
+      }
+      
       const crawler = new SomniaCrawler();
       
       // Start crawling in background

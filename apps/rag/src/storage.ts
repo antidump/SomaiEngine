@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { InMemoryVectorStorage } from './memory-storage.js';
 
 interface QdrantPoint {
   id: string;
@@ -27,6 +28,8 @@ interface QdrantSearchResult {
 export class QdrantStorage {
   private baseUrl: string;
   private collectionName: string = 'somnia_docs';
+  private fallbackStorage: InMemoryVectorStorage | null = null;
+  private useFallback: boolean = false;
 
   constructor() {
     this.baseUrl = process.env.QDRANT_URL || 'http://localhost:6333';
@@ -34,13 +37,25 @@ export class QdrantStorage {
 
   async initialize(): Promise<void> {
     try {
-      // Check if collection exists
-      const response = await axios.get(`${this.baseUrl}/collections/${this.collectionName}`);
+      // Try to connect to Qdrant
+      const response = await axios.get(`${this.baseUrl}/collections/${this.collectionName}`, {
+        timeout: 3000
+      });
       console.log('📦 Qdrant collection already exists');
+      this.useFallback = false;
     } catch (error) {
-      // Collection doesn't exist, create it
-      console.log('📦 Creating Qdrant collection...');
-      await this.createCollection();
+      // Try to create collection if it doesn't exist
+      try {
+        console.log('📦 Creating Qdrant collection...');
+        await this.createCollection();
+        this.useFallback = false;
+      } catch (createError) {
+        // Qdrant not available, use in-memory fallback
+        console.log('⚠️  Qdrant unavailable, using in-memory storage');
+        this.fallbackStorage = new InMemoryVectorStorage();
+        await this.fallbackStorage.initialize();
+        this.useFallback = true;
+      }
     }
   }
 
@@ -77,6 +92,10 @@ export class QdrantStorage {
       metadata: any;
     }>
   ): Promise<void> {
+    if (this.useFallback && this.fallbackStorage) {
+      return await this.fallbackStorage.storeDocument(url, title, content, chunks);
+    }
+
     const points: QdrantPoint[] = chunks.map(chunk => ({
       id: chunk.id,
       vector: chunk.embedding,
@@ -102,6 +121,10 @@ export class QdrantStorage {
   }
 
   async search(queryEmbedding: number[], limit: number = 5): Promise<QdrantSearchResult[]> {
+    if (this.useFallback && this.fallbackStorage) {
+      return await this.fallbackStorage.search(queryEmbedding, limit);
+    }
+
     const searchRequest = {
       vector: queryEmbedding,
       limit: limit,
@@ -124,11 +147,36 @@ export class QdrantStorage {
   }
 
   async deleteCollection(): Promise<void> {
+    if (this.useFallback && this.fallbackStorage) {
+      return await this.fallbackStorage.deleteCollection();
+    }
+
     try {
       await axios.delete(`${this.baseUrl}/collections/${this.collectionName}`);
       console.log('🗑️  Qdrant collection deleted');
     } catch (error) {
       console.error('❌ Failed to delete Qdrant collection:', error);
+    }
+  }
+
+  // Get storage stats for debugging
+  async getStats(): Promise<any> {
+    if (this.useFallback && this.fallbackStorage) {
+      return {
+        type: 'memory',
+        ...this.fallbackStorage.getStats()
+      };
+    }
+
+    try {
+      const response = await axios.get(`${this.baseUrl}/collections/${this.collectionName}`);
+      return {
+        type: 'qdrant',
+        status: response.data.result?.status || 'unknown',
+        points_count: response.data.result?.points_count || 0
+      };
+    } catch (error) {
+      return { type: 'qdrant', error: 'unreachable' };
     }
   }
 }
