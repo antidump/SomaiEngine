@@ -1,0 +1,78 @@
+You are an expert AI software engineer.  
+Generate a complete monorepo project called **Somai** (Somnia AI Assistant).  
+Somai is a Discord + Web + API based assistant, inspired by Stellar’s Stella bot.  
+
+## 🎯 Goal
+- Somai can answer **any question about Somnia blockchain** with minimal error.  
+- Must support **natural Discord UX**: user asks in channel → Somai auto-creates thread → replies in that thread.  
+- Must support **Web playground** (React + Vite).  
+- Must support **REST API** (Fastify).  
+- Must support **RAG pipeline** (crawl Somnia Docs → chunk → vector DB Qdrant).  
+- Must support **multi-LLM routing** via OpenRouter + Zhipu API.  
+
+## 🏗️ Monorepo Structure
+somai/
+├── apps/
+│ ├── api/ # Fastify API (chat, rpc, health)
+│ ├── rag/ # RAG pipeline (crawler, embeddings, Qdrant)
+│ ├── studio/ # React web client (Vite + Tailwind)
+│ └── bot/ # Discord bot (discord.js v14)
+├── package.json # workspaces
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+└── docker-compose.yml # Qdrant service
+
+markdown
+Copy code
+
+## 📡 API Requirements
+- `POST /chat` → input user message, mode auto/code/concept/casual.  
+- Must call RAG (`apps/rag`) for context.  
+- Must choose model via **llmRouter**:  
+  - `deepseek/deepseek-chat-v3.1:free` → reasoning/concept  
+  - `qwen/qwen-2.5-72b-instruct:free` → code/docs  
+  - `meta-llama/llama-3.1-405b-instruct:free` → premium demo  
+  - `z-ai/glm-4.5-air:free` → fallback multilingual  
+  - `mistralai/mistral-7b-instruct:free` → casual fast  
+- `POST /rpc/balance` → query Somnia testnet RPC.  
+- `GET /health` → health check.  
+
+## 🧠 RAG Requirements
+- Crawl `https://docs.somnia.network` (main, tutorials, network info, wallets, faucet).  
+- Normalize + chunk text → 1000 chars per chunk.  
+- Embed (dummy hash embeddings, but keep service modular).  
+- Store in **Qdrant** (Cosine distance).  
+- REST endpoints: `/ingest`, `/search`.  
+
+## 🤖 Bot Requirements
+- Discord bot (`apps/bot`) with `messageCreate` listener.  
+- Trigger when bot is mentioned or message starts with “Somai,”.  
+- Auto create thread with user’s question.  
+- Call API `/chat` and send embed reply with:  
+  - Answer (steps, code block, explanation).  
+  - Sources (from RAG).  
+
+## 🎨 Studio Requirements
+- React + Vite app.  
+- Chat UI with input box + message history.  
+- API client (`services/api.ts`) → call `/chat`.  
+
+## 🔧 Other Requirements
+- Each app must have its own `package.json`, `.env.example`, and `tsconfig.json`.  
+- Root must have `package.json` + `pnpm-workspace.yaml` + `tsconfig.base.json`.  
+- Add `docker-compose.yml` for Qdrant.  
+- Use TypeScript everywhere.  
+- Use `tsx` for dev scripts.  
+- Include comments in important files for clarity.  
+
+## ⚡ Deliverables
+- Generate full project skeleton with minimal working code.  
+- Include `.env.example` with keys:
+  - `OPENROUTER_API_KEY`
+  - `ZHIPU_API_KEY`
+  - `DISCORD_TOKEN`
+  - `SOMNIA_RPC_TESTNET`
+  - `SOMNIA_EXPLORER_TESTNET`
+- Generate working handlers (`chat`, `rpc`, `rag ingest/search`, `bot message handler`).  
+- Output code in structured format with file paths.  
+
